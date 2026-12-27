@@ -2496,7 +2496,11 @@
         navigator.mediaSession.metadata = new MediaMetadata({
           title: station.name,
           artist: `${station.genre} · ${station.country}`,
-          album: `YAMAHA K-09 (${station.bitrate})`
+          album: `YAMAHA K-09 (${station.bitrate})`,
+          artwork: [
+            { src: new URL('icon-192.png', location.href).href, sizes: '192x192', type: 'image/png' },
+            { src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }
+          ]
         });
 
         navigator.mediaSession.playbackState = playbackState === 'playing' ? 'playing' : 'paused';
@@ -2560,13 +2564,13 @@
 
     // всегда полноэкранный режим: браузер разрешает его только по касанию — запрашиваем при первом (и каждом следующем, если вышли) касании
     (function alwaysFullscreen() {
-      const standalone = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-      if (standalone) return;
+      if (matchMedia('(display-mode: fullscreen)').matches) return;   // уже полноэкранное приложение
       const el = document.documentElement;
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
       if (!req) return;
-      let manualExit = false;
-      document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) manualExit = true; });
+      const touchDev = matchMedia('(pointer: coarse)').matches;
+      let manualExit = false;   // на компьютере выход по Esc уважаем, на телефоне возвращаемся на весь экран при следующем касании
+      if (!touchDev) document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) manualExit = true; });
       const go = () => {
         if (document.fullscreenElement || document.webkitFullscreenElement || manualExit) return;
         try { Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch (e) {}
@@ -3687,7 +3691,10 @@
     function streamCandidates(st) {
       if (!st._cands) {
         const u = st.url; let c = [u];
-        if (/^http:\/\//i.test(u)) c = location.protocol === 'https:' ? [u.replace(/^http:/i, 'https:'), u] : [u, u.replace(/^http:/i, 'https:')];
+        if (/^http:\/\//i.test(u)) {
+          // на https-странице http-звук блокируется: пробуем https, затем https-ретранслятор, затем исходный адрес
+          c = location.protocol === 'https:' ? [u.replace(/^http:/i, 'https:'), 'https://www.liveradio.es/' + u, u] : [u, u.replace(/^http:/i, 'https:')];
+        }
         st._cands = c;
       }
       return st._cands;
